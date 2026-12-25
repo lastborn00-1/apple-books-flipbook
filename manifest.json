@@ -3,14 +3,23 @@
   "short_name": "Books Flipbook",
   "description": "Convert any PDF into a tactile 3D flipbook with highlights, notes, search, and offline library storage.",
   "start_url": "./index.html",
+  "scope": "./",
   "display": "standalone",
+  "orientation": "any",
   "background_color": "#f5f5f7",
   "theme_color": "#0071e3",
   "icons": [
     {
-      "src": "data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 192 192'%3E%3Crect width='192' height='192' rx='44' fill='%23f59e0b'/%3E%3Cpath d='M48 56c18-8 34-6 48 6 14-12 30-14 48-6v82c-18-8-34-6-48 6-14-12-30-14-48-6V56z' fill='none' stroke='%23ffffff' stroke-width='12' stroke-linejoin='round'/%3E%3Cline x1='96' y1='62' x2='96' y2='144' stroke='%23ffffff' stroke-width='10' stroke-linecap='round'/%3E%3C/svg%3E",
+      "src": "./icon-192.png",
       "sizes": "192x192",
-      "type": "image/svg+xml"
+      "type": "image/png",
+      "purpose": "any maskable"
+    },
+    {
+      "src": "./icon-512.png",
+      "sizes": "512x512",
+      "type": "image/png",
+      "purpose": "any maskable"
     }
   ]
 }

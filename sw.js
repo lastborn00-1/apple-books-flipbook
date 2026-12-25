@@ -1,5 +1,12 @@
-const CACHE_NAME = "flipbook-studio-v1";
-const APP_SHELL = ["./index.html", "./manifest.json"];
+const CACHE_NAME = "flipbook-studio-v2";
+const APP_SHELL = [
+  "./",
+  "./index.html",
+  "./manifest.json",
+  "./icon-192.png",
+  "./icon-512.png",
+  "./apple-touch-icon.png"
+];
 
 self.addEventListener("install", (event) => {
   event.waitUntil(
