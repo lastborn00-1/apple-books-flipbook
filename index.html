@@ -832,8 +832,18 @@
         </button>
 
         <button
+          id="readerModeToggleBtn"
+          class="hidden items-center justify-center gap-1.5 w-8 h-8 sm:w-auto sm:px-2.5 sm:h-9 rounded-full text-xs font-medium hover:bg-black/5 dark:hover:bg-white/10 transition shrink-0"
+          title="Switch between Original PDF and flippable Reader Mode"
+          aria-label="Toggle Reader Mode"
+        >
+          <i data-lucide="book-type" class="w-4 h-4"></i>
+          <span class="hidden sm:inline" id="readerModeBtnLabel">Reader</span>
+        </button>
+
+        <button
           id="searchToggleBtn"
-          class="w-9 h-9 rounded-full flex items-center justify-center hover:bg-black/5 dark:hover:bg-white/10 transition"
+          class="w-8 h-8 sm:w-9 sm:h-9 rounded-full flex items-center justify-center hover:bg-black/5 dark:hover:bg-white/10 transition shrink-0"
           title="Search in Book (Ctrl/Cmd+F)"
           aria-label="Search in book"
         >
@@ -842,7 +852,7 @@
 
         <button
           id="ttsToggleBtn"
-          class="w-9 h-9 rounded-full flex items-center justify-center hover:bg-black/5 dark:hover:bg-white/10 transition"
+          class="w-8 h-8 sm:w-9 sm:h-9 rounded-full flex items-center justify-center hover:bg-black/5 dark:hover:bg-white/10 transition shrink-0"
           title="Read Aloud (R)"
           aria-label="Read aloud"
         >
@@ -851,7 +861,7 @@
 
         <button
           id="soundToggleBtn"
-          class="w-9 h-9 rounded-full flex items-center justify-center hover:bg-black/5 dark:hover:bg-white/10 transition"
+          class="w-8 h-8 sm:w-9 sm:h-9 rounded-full flex items-center justify-center hover:bg-black/5 dark:hover:bg-white/10 transition shrink-0"
           title="Toggle Page-Turn Sound"
           aria-label="Toggle sound"
         >
@@ -987,16 +997,32 @@
         </div>
       </div>
 
-      <!-- Text Size Control (shown for reflowable books: EPUB, DOCX, MD, TXT, FB2, HTML) -->
+      <!-- PDF View Mode (shown only when reading a PDF) -->
+      <div id="pdfViewModeSection" class="hidden mb-3">
+        <div class="text-xs font-medium mb-1.5" style="color: var(--text-secondary);">PDF View Mode</div>
+        <div class="grid grid-cols-2 gap-1.5 p-1 rounded-xl" style="background: rgba(128,128,134,0.14);">
+          <button id="pdfModeOriginalBtn" type="button" class="py-1.5 rounded-lg text-[11px] font-medium transition">Original PDF</button>
+          <button id="pdfModeReaderBtn" type="button" class="py-1.5 rounded-lg text-[11px] font-medium transition">Reader Mode</button>
+        </div>
+      </div>
+
+      <!-- Text Size & Bold Control (shown for reflowable books & PDF Reader Mode) -->
       <div id="fontSizeSection" class="hidden mb-4">
         <div class="flex items-center justify-between text-xs mb-1.5">
           <span style="color: var(--text-secondary);">Text Size</span>
           <span id="fontSizeReadout" class="text-[11px] font-medium tabular-nums" style="color: var(--text-secondary);">100%</span>
         </div>
-        <div class="grid grid-cols-2 gap-1.5">
+        <div class="grid grid-cols-2 gap-1.5 mb-2.5">
           <button id="fontSmallerBtn" type="button" class="py-1.5 rounded-xl text-sm font-serif-book font-semibold hover:opacity-85 transition" style="background: rgba(128,128,134,0.14);" title="Smaller text">A−</button>
           <button id="fontLargerBtn" type="button" class="py-1.5 rounded-xl text-base font-serif-book font-semibold hover:opacity-85 transition" style="background: rgba(128,128,134,0.14);" title="Larger text">A+</button>
         </div>
+        <label class="flex items-center justify-between cursor-pointer pt-1">
+          <div>
+            <div class="text-xs font-medium">Bold Text</div>
+            <div class="text-[11px]" style="color: var(--text-secondary);">Thicker ink like Apple Books</div>
+          </div>
+          <input id="boldTextToggle" type="checkbox" class="w-4 h-4 accent-[#0071e3] rounded" />
+        </label>
       </div>
 
       <!-- Zoom Control -->
@@ -1017,7 +1043,7 @@
       </div>
 
       <!-- Smart Dark PDF Inversion -->
-      <label class="flex items-center justify-between pt-3 border-t cursor-pointer" style="border-color: var(--border-subtle);">
+      <label id="invertPdfRow" class="flex items-center justify-between pt-3 border-t cursor-pointer" style="border-color: var(--border-subtle);">
         <div>
           <div class="text-xs font-medium">Night-Safe PDF Pages</div>
           <div class="text-[11px]" style="color: var(--text-secondary);">Invert white pages in Bold mode</div>
@@ -1281,6 +1307,8 @@
       flipStyle: window.matchMedia?.("(prefers-reduced-motion: reduce)")?.matches ? "fade" : "curl",
       rtlMode: false,
       fontScale: 1.0,
+      boldText: false,
+      pdfReaderMode: false,
       coverOffsetX: 0,
       zoom: 100,
       targetZoom: 100,
@@ -1300,7 +1328,7 @@
       textSelectMode: false,
       // Bookmarks map: bookId -> Set of page numbers
       bookmarks: {},
-      // Highlights map: bookId -> Array<{ id, page, text, color, rects, note? }>
+      // Highlights map: bookId -> Array<{ id, page, text, color, rects, note?, viewMode? }>
       highlights: {},
       // Progress map: bookId -> last page
       progress: {},
@@ -1331,6 +1359,7 @@
         if (typeof parsed.fontScale === "number" && parsed.fontScale >= 0.75 && parsed.fontScale <= 1.55) {
           state.fontScale = parsed.fontScale;
         }
+        if (typeof parsed.boldText === "boolean") state.boldText = parsed.boldText;
         if (parsed.bookmarks && typeof parsed.bookmarks === "object") {
           for (const [k, arr] of Object.entries(parsed.bookmarks)) {
             state.bookmarks[k] = new Set(arr);
@@ -1368,6 +1397,7 @@
             flipStyle: state.flipStyle,
             rtlMode: state.rtlMode,
             fontScale: state.fontScale,
+            boldText: state.boldText,
             bookmarks: bmObj,
             highlights: state.highlights,
             progress: state.progress,
@@ -2130,12 +2160,44 @@
         }
       }
 
+      let cachedReaderBook = null;
+      async function getReaderBook(onProgress = null) {
+        if (cachedReaderBook) return cachedReaderBook;
+        const blocks = await extractPdfBlocks(pdfDoc, onProgress);
+        if (!blocks || blocks.totalChars < 25) {
+          return null;
+        }
+        // Use PDF's own cover canvas as crisp cover image in Reader Mode
+        let coverDataUrl = null;
+        try {
+          const covCanvas = await renderPdfPage(1, 1040);
+          coverDataUrl = covCanvas.toDataURL("image/jpeg", 0.9);
+        } catch (e) {}
+
+        cachedReaderBook = await createReflowableBookInstance({
+          id,
+          title: metaTitle,
+          author: metaAuthor,
+          fileName,
+          format: "pdf-reader",
+          blocks: blocks.items,
+          coverImageSrc: coverDataUrl,
+          addedAt,
+          cachedCoverUrl: coverUrl,
+        });
+        return cachedReaderBook;
+      }
+
       function destroy() {
         pageCache.clear();
         thumbCache.clear();
         pdfTextCache.clear();
         plainTextCache.clear();
         annotCache.clear();
+        if (cachedReaderBook && typeof cachedReaderBook.destroy === "function") {
+          cachedReaderBook.destroy();
+          cachedReaderBook = null;
+        }
         try {
           pdfDoc.destroy();
         } catch (e) {}
@@ -2159,8 +2221,199 @@
         getPageLinks,
         resolveDestToPage,
         getOutline,
+        getReaderBook,
         destroy,
       };
+    }
+
+    // Smart PDF -> reflowable Apple Books blocks extractor
+    async function extractPdfBlocks(pdfDoc, onProgress = null) {
+      const total = pdfDoc.numPages;
+      const rawPages = [];
+      const fontSizes = [];
+      const edgeLineCounts = new Map();
+      let totalChars = 0;
+
+      const normEdgeKey = (s) =>
+        s.toLowerCase().replace(/\d+/g, "#").replace(/\s+/g, " ").trim();
+
+      for (let p = 1; p <= total; p++) {
+        if (onProgress) onProgress(p, total);
+        let pageLines = [];
+        try {
+          const page = await pdfDoc.getPage(p);
+          const vp = page.getViewport({ scale: 1 });
+          const content = await page.getTextContent();
+          const rawItems = [];
+
+          for (const it of content.items) {
+            if (!it.str) continue;
+            const s = it.str.replace(/\u00a0/g, " ");
+            if (!s.trim()) continue;
+            const tx = window.pdfjsLib.Util.transform(vp.transform, it.transform);
+            const fs = Math.hypot(tx[2], tx[3]) || Math.abs(tx[0]) || 11;
+            const x = tx[4];
+            const y = tx[5]; // top-down in viewport transform
+            const w = it.width ? it.width * vp.scale : fs * s.length * 0.52;
+            rawItems.push({ str: s, x, y, w, fs });
+          }
+
+          // Group items into visual lines by vertical proximity
+          rawItems.sort((a, b) => a.y - b.y || a.x - b.x);
+          const lines = [];
+          for (const it of rawItems) {
+            const tol = Math.max(3, it.fs * 0.45);
+            let target = null;
+            for (let i = lines.length - 1; i >= Math.max(0, lines.length - 4); i--) {
+              if (Math.abs(lines[i].y - it.y) <= tol) {
+                target = lines[i];
+                break;
+              }
+            }
+            if (target) {
+              target.parts.push(it);
+              target.y = (target.y * (target.parts.length - 1) + it.y) / target.parts.length;
+            } else {
+              lines.push({ y: it.y, parts: [it] });
+            }
+          }
+
+          for (const ln of lines) {
+            ln.parts.sort((a, b) => a.x - b.x);
+            let txt = "";
+            let prevEnd = null;
+            let maxFs = 0;
+            for (const pt of ln.parts) {
+              if (pt.fs > maxFs) maxFs = pt.fs;
+              if (prevEnd !== null) {
+                const gap = pt.x - prevEnd;
+                if (gap > pt.fs * 0.22 && !txt.endsWith(" ") && !pt.str.startsWith(" ")) {
+                  txt += " ";
+                }
+              }
+              txt += pt.str;
+              prevEnd = pt.x + pt.w;
+            }
+            txt = txt.replace(/[ ]{2,}/g, " ").trim();
+            if (!txt) continue;
+
+            const yPct = ln.y / Math.max(1, vp.height);
+            const isEdge = yPct < 0.08 || yPct > 0.92;
+            if (isEdge) {
+              const key = normEdgeKey(txt);
+              if (key.length > 0 && key.length < 100) {
+                edgeLineCounts.set(key, (edgeLineCounts.get(key) || 0) + 1);
+              }
+            }
+            fontSizes.push(maxFs);
+            pageLines.push({ text: txt, y: ln.y, x: ln.parts[0].x, fs: maxFs, isEdge, page: p });
+          }
+        } catch (e) {}
+        rawPages.push(pageLines);
+      }
+
+      // Compute median body font size
+      fontSizes.sort((a, b) => a - b);
+      const medianFs = fontSizes.length ? fontSizes[Math.floor(fontSizes.length * 0.5)] : 12;
+      const repeatThreshold = Math.max(3, Math.floor(total * 0.4));
+
+      const isNoiseLine = (ln) => {
+        const t = ln.text.trim();
+        if (!t) return true;
+        // Standalone page number ("12", "- 12 -", "— 12 —", "Page 12 of 50")
+        if (/^[-—–\s]*\d{1,5}[-—–\s]*$/.test(t)) return true;
+        if (/^page\s+\d+(\s+of\s+\d+)?$/i.test(t)) return true;
+        if (ln.isEdge) {
+          const key = normEdgeKey(t);
+          if ((edgeLineCounts.get(key) || 0) >= repeatThreshold) return true;
+        }
+        return false;
+      };
+
+      const blocks = [];
+      for (let pi = 0; pi < rawPages.length; pi++) {
+        const pNum = pi + 1;
+        const lines = rawPages[pi].filter((ln) => !isNoiseLine(ln));
+        if (!lines.length) continue;
+
+        let paraBuf = "";
+        let prevY = null;
+        let prevFs = medianFs;
+
+        const flushPara = () => {
+          const clean = paraBuf.replace(/[ ]{2,}/g, " ").trim();
+          if (clean) {
+            blocks.push({ type: "p", text: clean, sourcePage: pNum });
+            totalChars += clean.length;
+          }
+          paraBuf = "";
+        };
+
+        for (let i = 0; i < lines.length; i++) {
+          const ln = lines[i];
+          const t = ln.text;
+          const vGap = prevY !== null ? ln.y - prevY : 0;
+          const ratio = ln.fs / Math.max(1, medianFs);
+          const isShortHeading =
+            t.length <= 90 &&
+            !/[.?!;:,]$/.test(t) &&
+            (ratio >= 1.18 || /^(chapter|part|section|prologue|epilogue|preface|introduction|conclusion|appendix)\b/i.test(t));
+
+          if (ratio >= 1.42 && t.length <= 120) {
+            flushPara();
+            blocks.push({ type: "h1", text: t, sourcePage: pNum });
+            totalChars += t.length;
+            prevY = ln.y;
+            prevFs = ln.fs;
+            continue;
+          }
+          if (isShortHeading) {
+            flushPara();
+            blocks.push({ type: ratio >= 1.22 ? "h2" : "h3", text: t, sourcePage: pNum });
+            totalChars += t.length;
+            prevY = ln.y;
+            prevFs = ln.fs;
+            continue;
+          }
+          if (/^[•◦▪–—\-*]\s+/.test(t) && t.length > 3) {
+            flushPara();
+            const itemTxt = t.replace(/^[•◦▪–—\-*]\s+/, "").trim();
+            blocks.push({ type: "li", text: itemTxt, sourcePage: pNum });
+            totalChars += itemTxt.length;
+            prevY = ln.y;
+            prevFs = ln.fs;
+            continue;
+          }
+
+          // Vertical break starts a new paragraph
+          const bigGap = prevY !== null && vGap > Math.max(prevFs, ln.fs) * 1.55;
+          if (bigGap && paraBuf) {
+            flushPara();
+          }
+
+          if (!paraBuf) {
+            paraBuf = t;
+          } else if (/[a-zA-Z]-$/.test(paraBuf) && /^[a-z]/.test(t)) {
+            // Smooth de-hyphenation across wrapped PDF lines
+            paraBuf = paraBuf.slice(0, -1) + t;
+          } else {
+            paraBuf += " " + t;
+          }
+
+          // End-of-sentence + big line length drop heuristic
+          const endsSentence = /[.!?]["'”’)]?$/.test(t);
+          const nextLn = lines[i + 1];
+          if (endsSentence && nextLn && nextLn.y - ln.y > ln.fs * 1.38) {
+            flushPara();
+          }
+
+          prevY = ln.y;
+          prevFs = ln.fs;
+        }
+        flushPara();
+      }
+
+      return { items: blocks, totalChars };
     }
 
     // ==================== MULTI-FORMAT LAZY LOADERS ====================
@@ -2191,6 +2444,7 @@
 
     const FORMAT_LABELS = {
       pdf: "PDF",
+      "pdf-reader": "READER",
       epub: "EPUB",
       docx: "DOCX",
       cbz: "CBZ",
@@ -2520,19 +2774,32 @@
       function paginate(scale = 1.0) {
         const s = Math.max(0.75, Math.min(1.55, scale));
         lastScale = s;
+        const bodyWeight = state.boldText ? 600 : 400;
+        const headingWeight = state.boldText ? 700 : 600;
         const pages = [];
         const toc = [{ title: "Cover", page: 1, depth: 0 }];
-        pages.push({ type: "cover", items: [], plainText: `${title} ${author}` });
+        pages.push({ type: "cover", items: [], plainText: `${title} ${author}`, sourcePage: 1 });
 
         let items = [];
         let y = TOP_Y;
         let plainBuf = [];
+        let pageSourcePage = null;
+
+        const markSource = (sp) => {
+          if (sp && pageSourcePage === null) pageSourcePage = sp;
+        };
 
         const flushPage = () => {
           if (items.length) {
-            pages.push({ type: "body", items, plainText: plainBuf.join(" ").replace(/\s+/g, " ").trim() });
+            pages.push({
+              type: "body",
+              items,
+              plainText: plainBuf.join(" ").replace(/\s+/g, " ").trim(),
+              sourcePage: pageSourcePage || 1,
+            });
             items = [];
             plainBuf = [];
+            pageSourcePage = null;
             y = TOP_Y;
           }
         };
@@ -2543,8 +2810,8 @@
           }
         };
 
-        const bodyFs = Math.round(24 * s);
-        const bodyLh = Math.round(bodyFs * 1.56);
+        const bodyFs = Math.round(25 * s);
+        const bodyLh = Math.round(bodyFs * 1.54);
 
         const safeBlocks = blocks && blocks.length ? blocks : [{ type: "p", text: "No readable text found in this document." }];
 
@@ -2555,6 +2822,7 @@
           }
           if (blk.type === "hr") {
             ensureSpace(28);
+            markSource(blk.sourcePage);
             items.push({ kind: "hr", y: y + 10 });
             y += 28;
             continue;
@@ -2562,6 +2830,7 @@
           if (blk.type === "image") {
             const estH = Math.round(V_H * 0.34);
             ensureSpace(estH + 18);
+            markSource(blk.sourcePage);
             items.push({ kind: "image", src: blk.src, alt: blk.alt || "", y, maxH: Math.min(estH, BOT_Y - y - 10) });
             y += Math.min(estH, BOT_Y - y - 10) + 22;
             continue;
@@ -2571,6 +2840,7 @@
             const lh = Math.round(fs * 1.35);
             ensureSpace(lh * 2.5);
             y += items.length ? Math.round(14 * s) : 0;
+            markSource(blk.sourcePage);
             items.push({ kind: "chapter", text: blk.text.toUpperCase(), y, fs, lh });
             plainBuf.push(blk.text);
             y += lh + Math.round(8 * s);
@@ -2579,10 +2849,12 @@
           if (blk.type === "h1" || blk.type === "h2" || blk.type === "h3") {
             const fs = Math.round((blk.type === "h1" ? 40 : blk.type === "h2" ? 31 : 25) * s);
             const lh = Math.round(fs * 1.24);
-            const fontSpec = `600 ${fs}px Georgia, serif`;
+            const fontSpec = `${headingWeight} ${fs}px Georgia, serif`;
             const lines = wrapLines(blk.text, fontSpec, CONTENT_W);
-            ensureSpace(lh * Math.min(3, lines.length) + bodyLh);
+            // Keep heading together with at least 3 body lines so it never sits orphaned at the bottom
+            ensureSpace(lh * Math.min(3, lines.length) + bodyLh * 3);
             y += items.length ? Math.round((blk.type === "h1" ? 20 : 14) * s) : 0;
+            markSource(blk.sourcePage);
             const targetPage = pages.length + 1;
             toc.push({
               title: blk.text.slice(0, 80),
@@ -2591,6 +2863,7 @@
             });
             for (const line of lines) {
               ensureSpace(lh);
+              markSource(blk.sourcePage);
               items.push({ kind: "heading", text: line, y, fs, lh, fontSpec });
               y += lh;
             }
@@ -2601,7 +2874,7 @@
           if (blk.type === "blockquote") {
             const fs = Math.round(22 * s);
             const lh = Math.round(fs * 1.48);
-            const fontSpec = `italic ${fs}px Georgia, serif`;
+            const fontSpec = `italic ${bodyWeight} ${fs}px Georgia, serif`;
             const lines = wrapLines(blk.text, fontSpec, CONTENT_W - 36);
             ensureSpace(lh * 2 + 20);
             const pad = 12;
@@ -2621,6 +2894,7 @@
                 continue;
               }
               y += pad;
+              markSource(blk.sourcePage);
               items.push({ kind: "blockquote", lines: drawn, boxY: boxStart, boxH: y - boxStart, fs, lh, fontSpec });
               if (idx < lines.length) flushPage();
             }
@@ -2629,10 +2903,11 @@
             continue;
           }
           if (blk.type === "li") {
-            const fontSpec = `400 ${bodyFs}px Georgia, serif`;
+            const fontSpec = `${bodyWeight} ${bodyFs}px Georgia, serif`;
             const lines = wrapLines(blk.text, fontSpec, CONTENT_W - 26);
             for (let i = 0; i < lines.length; i++) {
               ensureSpace(bodyLh);
+              markSource(blk.sourcePage);
               items.push({ kind: "li", text: lines[i], bullet: i === 0, y, fs: bodyFs, lh: bodyLh, fontSpec });
               y += bodyLh;
             }
@@ -2643,7 +2918,7 @@
           if (blk.type === "code") {
             const fs = Math.round(16 * s);
             const lh = Math.round(fs * 1.4);
-            const fontSpec = `400 ${fs}px ui-monospace, SFMono-Regular, Menlo, monospace`;
+            const fontSpec = `${bodyWeight} ${fs}px ui-monospace, SFMono-Regular, Menlo, monospace`;
             const codeLines = String(blk.text || "").split("\n");
             const wrapped = [];
             for (const cl of codeLines) {
@@ -2662,6 +2937,7 @@
                 idx++;
               }
               y += 10;
+              markSource(blk.sourcePage);
               items.push({ kind: "code", lines: chunk, boxY, boxH: y - boxY, fs, lh, fontSpec });
               if (idx < wrapped.length) flushPage();
             }
@@ -2670,10 +2946,11 @@
             continue;
           }
           // Default paragraph
-          const fontSpec = `400 ${bodyFs}px Georgia, serif`;
+          const fontSpec = `${bodyWeight} ${bodyFs}px Georgia, serif`;
           const lines = wrapLines(blk.text, fontSpec, CONTENT_W);
           for (const line of lines) {
             ensureSpace(bodyLh);
+            markSource(blk.sourcePage);
             items.push({ kind: "p", text: line, y, fs: bodyFs, lh: bodyLh, fontSpec });
             y += bodyLh;
           }
@@ -2693,7 +2970,7 @@
         const clamped = Math.max(1, Math.min(paginatedPages.length, pageNum));
         const themeKey = state.theme;
         const bucket = width <= 280 ? 240 : width <= 1120 ? 1040 : 1920;
-        const cacheKey = `${clamped}_${bucket}_${themeKey}_${lastScale}`;
+        const cacheKey = `${clamped}_${bucket}_${themeKey}_${lastScale}_${state.boldText ? "b" : "r"}`;
         if (pageRenderCache.has(cacheKey)) return pageRenderCache.get(cacheKey);
 
         const canvas = document.createElement("canvas");
@@ -2872,13 +3149,13 @@
 
           // Footer page number
           ctx.fillStyle = colors.muted;
-          ctx.font = "500 19px Inter, sans-serif";
+          ctx.font = "500 22px Inter, sans-serif";
           ctx.textAlign = "center";
-          ctx.fillText(String(clamped), V_W / 2, V_H - 54);
+          ctx.fillText(String(clamped), V_W / 2, V_H - 52);
           ctx.textAlign = "left";
         }
 
-        if (collector) textCache.set(`${clamped}_${themeKey}_${lastScale}`, collector);
+        if (collector) textCache.set(`${clamped}_${themeKey}_${lastScale}_${state.boldText ? "b" : "r"}`, collector);
         pageRenderCache.set(cacheKey, canvas);
         if (pageRenderCache.size > 40) {
           pageRenderCache.delete(pageRenderCache.keys().next().value);
@@ -2900,11 +3177,20 @@
         coverUrl: cachedCoverUrl,
         renderPage: renderPageToCanvas,
         getTextItems: async (pageNum) => {
-          const k = `${pageNum}_${state.theme}_${lastScale}`;
+          const k = `${pageNum}_${state.theme}_${lastScale}_${state.boldText ? "b" : "r"}`;
           if (!textCache.has(k)) await renderPageToCanvas(pageNum, 1040);
           return textCache.get(k) || [];
         },
         getPagePlainText: async (pageNum) => paginatedPages[pageNum - 1]?.plainText || "",
+        getSourcePage: (pageNum) => paginatedPages[pageNum - 1]?.sourcePage || null,
+        findPageForSourcePage: (srcPage) => {
+          if (!srcPage || srcPage <= 1) return 1;
+          for (let i = 0; i < paginatedPages.length; i++) {
+            const sp = paginatedPages[i].sourcePage;
+            if (sp && sp >= srcPage) return i + 1;
+          }
+          return paginatedPages.length;
+        },
         getPageLinks: async () => [],
         getOutline: async () => outlineItems,
         clearRenderCache: () => {
@@ -3675,8 +3961,132 @@
     }
 
     // ==================== READER CORE & SPREAD MATH ====================
-    function getActiveBook() {
+    function getBaseBook() {
       return state.books.find((b) => b.id === state.activeBookId) || null;
+    }
+
+    function getActiveBook() {
+      const base = getBaseBook();
+      if (!base) return null;
+      if (state.pdfReaderMode && base.format === "pdf" && base._activeReaderBook) {
+        return base._activeReaderBook;
+      }
+      return base;
+    }
+
+    function updatePdfReaderModeUI() {
+      const base = getBaseBook();
+      const active = getActiveBook();
+      const isPdf = Boolean(base && base.format === "pdf");
+      const inReader = Boolean(isPdf && state.pdfReaderMode && base._activeReaderBook);
+
+      const topBtn = document.getElementById("readerModeToggleBtn");
+      const topLabel = document.getElementById("readerModeBtnLabel");
+      if (topBtn) {
+        topBtn.classList.toggle("hidden", !isPdf);
+        topBtn.classList.toggle("inline-flex", isPdf);
+        topBtn.style.backgroundColor = inReader ? "rgba(0, 113, 227, 0.16)" : "";
+        topBtn.style.color = inReader ? "#0071e3" : "";
+      }
+      if (topLabel) {
+        topLabel.textContent = inReader ? "Original" : "Reader";
+      }
+
+      const modeSec = document.getElementById("pdfViewModeSection");
+      if (modeSec) modeSec.classList.toggle("hidden", !isPdf);
+
+      const origBtn = document.getElementById("pdfModeOriginalBtn");
+      const readBtn = document.getElementById("pdfModeReaderBtn");
+      if (origBtn && readBtn) {
+        if (!inReader) {
+          origBtn.className = "py-1.5 rounded-lg text-[11px] font-medium bg-white text-black shadow-sm transition";
+          readBtn.className = "py-1.5 rounded-lg text-[11px] font-medium transition";
+          readBtn.style.color = "var(--text-secondary)";
+          origBtn.style.color = "";
+        } else {
+          readBtn.className = "py-1.5 rounded-lg text-[11px] font-medium bg-white text-black shadow-sm transition";
+          origBtn.className = "py-1.5 rounded-lg text-[11px] font-medium transition";
+          origBtn.style.color = "var(--text-secondary)";
+          readBtn.style.color = "";
+        }
+      }
+
+      const fontSec = document.getElementById("fontSizeSection");
+      if (fontSec) fontSec.classList.toggle("hidden", !(active && active.isReflowable));
+      const fontReadout = document.getElementById("fontSizeReadout");
+      if (fontReadout) fontReadout.textContent = `${Math.round((state.fontScale || 1) * 100)}%`;
+      const boldToggle = document.getElementById("boldTextToggle");
+      if (boldToggle) boldToggle.checked = Boolean(state.boldText);
+
+      const invertRow = document.getElementById("invertPdfRow");
+      if (invertRow) invertRow.classList.toggle("hidden", !isPdf || inReader);
+    }
+
+    let isSwitchingReaderMode = false;
+    async function togglePdfReaderMode(enable) {
+      const base = getBaseBook();
+      if (!base || base.format !== "pdf" || isSwitchingReaderMode) return;
+      if (Boolean(enable) === Boolean(state.pdfReaderMode)) return;
+
+      isSwitchingReaderMode = true;
+      stopReadAloud();
+      try {
+        if (enable) {
+          const pdfPage = Math.max(1, Math.min(base.numPages, state.currentPage));
+          let readerBook = base._activeReaderBook;
+          if (!readerBook) {
+            showToast("Preparing flippable Reader Mode…");
+            readerBook = await base.getReaderBook((p, total) => {
+              if (p === 1 || p === total || p % 10 === 0) {
+                const topLabel = document.getElementById("readerModeBtnLabel");
+                if (topLabel) topLabel.textContent = `${Math.round((p / total) * 100)}%`;
+              }
+            });
+            if (!readerBook) {
+              showToast("This PDF appears to be scanned images without embedded text.", "error");
+              updatePdfReaderModeUI();
+              return;
+            }
+            base._activeReaderBook = readerBook;
+          } else {
+            // Re-sync font scale / bold if changed since last open
+            readerBook.repaginate(state.fontScale || 1.0);
+          }
+
+          state.pdfReaderMode = true;
+          const mappedPage = readerBook.findPageForSourcePage ? readerBook.findPageForSourcePage(pdfPage) : 1;
+          state.currentPage = normalizeAnchorPage(mappedPage, readerBook.numPages);
+          const pagesList = document.getElementById("drawerPagesList");
+          if (pagesList) pagesList.dataset.bookId = "";
+          updatePdfReaderModeUI();
+          await renderCurrentSpread();
+          if (state.drawerOpen) renderDrawerContent();
+          const tc = document.getElementById("toastContainer");
+          if (tc) tc.innerHTML = "";
+          showToast("Reader Mode on — adjust A− / A+ & Bold in Aa", "success");
+        } else {
+          const currReader = base._activeReaderBook;
+          const mappedPdfPage =
+            currReader && typeof currReader.getSourcePage === "function"
+              ? currReader.getSourcePage(state.currentPage) || 1
+              : 1;
+          state.pdfReaderMode = false;
+          state.currentPage = normalizeAnchorPage(mappedPdfPage, base.numPages);
+          const pagesList = document.getElementById("drawerPagesList");
+          if (pagesList) pagesList.dataset.bookId = "";
+          updatePdfReaderModeUI();
+          await renderCurrentSpread();
+          if (state.drawerOpen) renderDrawerContent();
+          showToast("Switched to Original PDF");
+        }
+      } catch (err) {
+        console.error(err);
+        state.pdfReaderMode = false;
+        updatePdfReaderModeUI();
+        showToast("Could not switch Reader Mode.", "error");
+      } finally {
+        isSwitchingReaderMode = false;
+      }
     }
 
     // In spread mode (LTR):
@@ -4052,8 +4462,11 @@
       hlLayerEl.dataset.pageNum = pageNum ? String(pageNum) : "";
       if (!book || !pageNum || pageNum < 1 || pageNum > book.numPages) return;
 
-      // Render saved highlights for this page
-      const bookHls = (state.highlights[book.id] || []).filter((h) => h.page === pageNum);
+      // Render saved highlights for this page & viewMode
+      const curMode = state.pdfReaderMode ? "reader" : "fixed";
+      const bookHls = (state.highlights[book.id] || []).filter(
+        (h) => h.page === pageNum && (h.viewMode || "fixed") === curMode
+      );
       for (const hl of bookHls) {
         for (const r of hl.rects) {
           const mark = document.createElement("div");
@@ -4189,8 +4602,14 @@
         nextBtn.disabled = !canGoNext();
       }
 
-      // Save reading progress
-      state.progress[book.id] = state.currentPage;
+      // Save reading progress (mapped back to source PDF page when in Reader Mode)
+      const baseBook = getBaseBook();
+      if (state.pdfReaderMode && baseBook && typeof book.getSourcePage === "function") {
+        const srcP = book.getSourcePage(maxPage) || 1;
+        state.progress[baseBook.id] = Math.max(1, Math.min(baseBook.numPages, srcP));
+      } else {
+        state.progress[book.id] = state.currentPage;
+      }
       savePrefs();
 
       // Bookmark ribbon state
@@ -5009,6 +5428,7 @@
       if (!book) return;
 
       state.activeBookId = bookId;
+      state.pdfReaderMode = false;
       const saved = state.progress[bookId] || 1;
       state.currentPage = normalizeAnchorPage(saved, book.numPages);
 
@@ -5023,10 +5443,7 @@
       state.renderPanX = 0;
       state.renderPanY = 0;
       updateZoomReadouts();
-      const fontSec = document.getElementById("fontSizeSection");
-      if (fontSec) fontSec.classList.toggle("hidden", !book.isReflowable);
-      const fontReadout = document.getElementById("fontSizeReadout");
-      if (fontReadout) fontReadout.textContent = `${Math.round((state.fontScale || 1) * 100)}%`;
+      updatePdfReaderModeUI();
       closeSettingsPopover();
       closeSearchPanel();
       closeDrawer();
@@ -5084,6 +5501,7 @@
       stopReadingTimer();
       closeSearchPanel();
       setTextSelectMode(false);
+      state.pdfReaderMode = false;
       state.activeBookId = null;
       closeSettingsPopover();
       closeDrawer();
@@ -5892,6 +6310,7 @@
             color,
             rects: activeSelectionContext.rects,
             note: "",
+            viewMode: state.pdfReaderMode ? "reader" : "fixed",
           });
           savePrefs();
           setTextSelectMode(false);
@@ -6055,6 +6474,21 @@
       document.getElementById("stageZoomResetBtn").addEventListener("click", () => setSmoothZoom(100));
 
       // Reflowable Text Size controls (EPUB, DOCX, MD, TXT, FB2, HTML)
+      const repaginateActiveReflowable = async (targetScale = state.fontScale) => {
+        const book = getActiveBook();
+        if (book && book.isReflowable && typeof book.repaginate === "function") {
+          const oldTotal = Math.max(1, book.numPages);
+          const ratio = (state.currentPage - 1) / oldTotal;
+          book.repaginate(targetScale);
+          const newTarget = Math.max(1, Math.min(book.numPages, Math.round(ratio * book.numPages) + 1));
+          state.currentPage = normalizeAnchorPage(newTarget, book.numPages);
+          const pagesList = document.getElementById("drawerPagesList");
+          if (pagesList) pagesList.dataset.bookId = "";
+          await renderCurrentSpread();
+          if (state.drawerOpen) renderDrawerContent();
+        }
+      };
+
       const adjustFontScale = async (delta) => {
         const nextScale = Math.max(0.8, Math.min(1.45, Math.round((state.fontScale + delta) * 100) / 100));
         if (nextScale === state.fontScale) return;
@@ -6062,22 +6496,33 @@
         savePrefs();
         const readout = document.getElementById("fontSizeReadout");
         if (readout) readout.textContent = `${Math.round(nextScale * 100)}%`;
-
-        const book = getActiveBook();
-        if (book && book.isReflowable && typeof book.repaginate === "function") {
-          const oldTotal = Math.max(1, book.numPages);
-          const ratio = (state.currentPage - 1) / oldTotal;
-          book.repaginate(nextScale);
-          const newTarget = Math.max(1, Math.min(book.numPages, Math.round(ratio * book.numPages) + 1));
-          state.currentPage = normalizeAnchorPage(newTarget, book.numPages);
-          const pagesList = document.getElementById("drawerPagesList");
-          if (pagesList) pagesList.dataset.bookId = ""; // refresh thumbnails on next open
-          await renderCurrentSpread();
-          if (state.drawerOpen) renderDrawerContent();
-        }
+        await repaginateActiveReflowable(nextScale);
       };
       document.getElementById("fontSmallerBtn")?.addEventListener("click", () => adjustFontScale(-0.1));
       document.getElementById("fontLargerBtn")?.addEventListener("click", () => adjustFontScale(0.1));
+
+      // Bold Text toggle (Apple Books–style thicker ink on reflowable books & PDF Reader Mode)
+      const boldToggle = document.getElementById("boldTextToggle");
+      if (boldToggle) {
+        boldToggle.checked = Boolean(state.boldText);
+        boldToggle.addEventListener("change", async (e) => {
+          state.boldText = e.target.checked;
+          savePrefs();
+          await repaginateActiveReflowable(state.fontScale);
+          showToast(state.boldText ? "Bold Text on" : "Bold Text off");
+        });
+      }
+
+      // PDF Reader Mode toggles (top bar + Aa popover)
+      document.getElementById("readerModeToggleBtn")?.addEventListener("click", () => {
+        togglePdfReaderMode(!state.pdfReaderMode);
+      });
+      document.getElementById("pdfModeOriginalBtn")?.addEventListener("click", () => {
+        if (state.pdfReaderMode) togglePdfReaderMode(false);
+      });
+      document.getElementById("pdfModeReaderBtn")?.addEventListener("click", () => {
+        if (!state.pdfReaderMode) togglePdfReaderMode(true);
+      });
 
       // Night-safe PDF toggle
       const invertToggle = document.getElementById("invertPdfToggle");
